@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>The Empathy Engine</title>
+    <style>
+      :root {
+        --bg: #0b1020;
+        --card: rgba(255,255,255,0.06);
+        --text: rgba(255,255,255,0.92);
+        --muted: rgba(255,255,255,0.70);
+        --line: rgba(255,255,255,0.12);
+        --accent: #7c5cff;
+      }
+      body {
+        margin: 0;
+        font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial;
+        background: radial-gradient(1200px 800px at 20% 0%, rgba(124,92,255,0.35), transparent 60%),
+                    radial-gradient(900px 700px at 90% 20%, rgba(0,208,255,0.18), transparent 55%),
+                    var(--bg);
+        color: var(--text);
+      }
+      .wrap { max-width: 980px; margin: 56px auto; padding: 0 18px; }
+      .title { font-size: 34px; font-weight: 800; letter-spacing: -0.02em; }
+      .subtitle { margin-top: 8px; color: var(--muted); line-height: 1.45; }
+      .card {
+        margin-top: 22px;
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        padding: 18px;
+        backdrop-filter: blur(10px);
+      }
+      textarea {
+        width: 100%;
+        min-height: 140px;
+        resize: vertical;
+        border-radius: 12px;
+        border: 1px solid var(--line);
+        background: rgba(0,0,0,0.25);
+        color: var(--text);
+        padding: 12px;
+        font-size: 15px;
+        outline: none;
+      }
+      .row { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; margin-top: 12px; }
+      input, select {
+        border-radius: 12px;
+        border: 1px solid var(--line);
+        background: rgba(0,0,0,0.25);
+        color: var(--text);
+        padding: 10px 12px;
+        font-size: 14px;
+        outline: none;
+      }
+      button {
+        border: 0;
+        border-radius: 12px;
+        background: linear-gradient(135deg, var(--accent), #00d0ff);
+        color: white;
+        font-weight: 700;
+        padding: 10px 14px;
+        cursor: pointer;
+      }
+      button:disabled { opacity: 0.65; cursor: not-allowed; }
+      .meta { margin-top: 12px; color: var(--muted); font-size: 13px; }
+      .pill { display: inline-block; padding: 6px 10px; border-radius: 999px; border: 1px solid var(--line); background: rgba(0,0,0,0.18); }
+      audio { width: 100%; margin-top: 12px; }
+      .error { margin-top: 12px; color: #ffb4b4; }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <div class="title">The Empathy Engine</div>
+      <div class="subtitle">Paste text → detect emotion → generate expressive speech by modulating prosody (rate, pitch, volume).</div>
+
+      <div class="card">
+        <textarea id="text">I’m really excited to share this update — we finally shipped it!</textarea>
+        <div class="row">
+          <label class="pill">Voice:
+            <select id="voice">
+              <option value="en-US-JennyNeural" selected>en-US-JennyNeural</option>
+              <option value="en-US-GuyNeural">en-US-GuyNeural</option>
+              <option value="en-GB-SoniaNeural">en-GB-SoniaNeural</option>
+              <option value="en-IN-NeerjaNeural">en-IN-NeerjaNeural</option>
+            </select>
+          </label>
+          <button id="go">Generate audio</button>
+        </div>
+        <div class="meta" id="meta"></div>
+        <div class="error" id="error"></div>
+        <audio id="player" controls style="display:none"></audio>
+      </div>
+    </div>
+
+    <script>
+      const btn = document.getElementById('go');
+      const textarea = document.getElementById('text');
+      const voice = document.getElementById('voice');
+      const player = document.getElementById('player');
+      const meta = document.getElementById('meta');
+      const error = document.getElementById('error');
+
+      function setBusy(busy) {
+        btn.disabled = busy;
+        btn.textContent = busy ? 'Generating…' : 'Generate audio';
+      }
+
+      btn.addEventListener('click', async () => {
+        error.textContent = '';
+        player.style.display = 'none';
+        meta.textContent = '';
+
+        const text = textarea.value.trim();
+        if (!text) {
+          error.textContent = 'Please enter some text.';
+          return;
+        }
+
+        setBusy(true);
+        try {
+          const resp = await fetch('/api/synthesize', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ text, voice: voice.value })
+          });
+
+          if (!resp.ok) {
+            const msg = await resp.text();
+            throw new Error(msg || 'Request failed');
+          }
+
+          const data = await resp.json();
+          meta.innerHTML = `Detected: <span class="pill">${data.emotion}</span> intensity <span class="pill">${data.intensity.toFixed(2)}</span>`;
+
+          player.src = data.audio_url + '?t=' + Date.now();
+          player.style.display = 'block';
+          player.load();
+          await player.play();
+        } catch (e) {
+          error.textContent = String(e.message || e);
+        } finally {
+          setBusy(false);
+        }
+      });
+    </script>
+  </body>
+</html>

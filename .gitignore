@@ -1,0 +1,6 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.empathy_engine_outputs/
+empathy_engine/_outputs/
