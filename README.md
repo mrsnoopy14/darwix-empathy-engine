@@ -1,5 +1,11 @@
 # The Empathy Engine (Darwix AI Challenge 1)
 
+## Live Demo
+
+You can access the running app on your local network:
+
+**Live link:** [http://192.168.31.73:8000](http://192.168.31.73:8000)
+
 The Empathy Engine is a small service that:
 1) Accepts **text input**
 2) Detects the text emotion (**Happy / Neutral / Frustrated**) with an **intensity score**
